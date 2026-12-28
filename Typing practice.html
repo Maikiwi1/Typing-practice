@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Typing practice</title>
+<meta name="claude:search" content="Minimal typing trainer similar to keybr. Type rounds of words and see WPM, accuracy, your own word list and hit and miss statistics for each key.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#fafafa;--card:#fafafa;--ink:#1d2433;--mute:#7a8396;--line:#dfe3ea;--acc:#2f5bea;--bad:#d63a4a;--ok:#16865a}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#171b24;--card:#171b24;--ink:#e6e9f0;--mute:#8d96aa;--line:#323a4c;--acc:#7b9cff;--bad:#ff6f7d;--ok:#4cc590}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#171b24;--card:#171b24;--ink:#e6e9f0;--mute:#8d96aa;--line:#323a4c;--acc:#7b9cff;--bad:#ff6f7d;--ok:#4cc590}
+*{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:760px;margin:auto;padding:24px 16px 48px}
+nav{display:flex;gap:20px;justify-content:flex-end;margin-bottom:12vh}
+nav a{color:var(--mute);text-decoration:none}
+nav a[aria-current]{color:var(--ink)}
+h2{font-size:1rem;font-weight:500;margin:32px 0 10px}
+.metrics{display:flex;gap:24px;margin-bottom:24px;color:var(--mute)}
+.metrics b{color:var(--ink);font-weight:500;font-variant-numeric:tabular-nums}
+.hint{color:var(--mute);font-size:.85rem}
+#stage{position:relative;font:1.6rem/2 ui-monospace,Consolas,monospace;color:var(--mute);cursor:text}
+footer{margin-top:14vh;color:var(--mute);font-size:.85rem;text-align:center}
+.anim span{animation:subir .5s ease-out both}
+.anim span:nth-child(2){animation-delay:.1s}
+.anim #trofeo{animation-delay:.2s;color:var(--ink)}
+#trofeo i{display:inline-block;font-style:normal}
+#trofeo em{font-style:normal;font-weight:600;color:#e6c700}
+#mayus{position:fixed;left:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));font-size:1.8rem;font-weight:700;color:var(--ink);border:3px solid var(--line);background:var(--bg);border-radius:10px;padding:14px 26px}
+.anim #trofeo i{animation:trofeo .8s ease-out .3s both}
+@keyframes subir{from{opacity:0;transform:translateY(8px)}}
+@keyframes trofeo{from{transform:scale(.4) rotate(-20deg)}60%{transform:scale(1.35) rotate(8deg)}}
+@media (prefers-reduced-motion:reduce){.anim span,.anim #trofeo i,#trofeo em{animation:none}}
+footer p{margin:4px 0}
+progress{width:200px;height:4px;appearance:none;border:0;background:var(--line)}
+progress::-webkit-progress-bar{background:var(--line)}
+progress::-webkit-progress-value{background:var(--acc)}
+progress::-moz-progress-bar{background:var(--acc)}
+#entrada{position:absolute;opacity:0;left:0;top:0;width:1px;height:1px;font-size:16px}
+.w{display:inline-block;white-space:pre}
+.done{color:var(--ink)}
+.cur{background:var(--acc);color:var(--card);border-radius:3px}
+.cur.err{background:var(--bad)}
+.miss{color:var(--bad);text-decoration:underline}
+.cur.err.doble{background:#f57c00}
+button,select,textarea{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:6px 12px}
+button{cursor:pointer}
+button:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--acc)}
+textarea{width:100%;min-height:90px}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:5px 8px;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left}
+#teclado{display:grid;gap:6px}
+.fila{display:flex;gap:4px;flex-wrap:wrap;justify-content:center}
+.tecla{width:calc((100% - 36px)/10);max-width:62px;min-width:30px;border:1px solid var(--line);border-radius:6px;background:var(--card);text-align:center;padding:4px 0;font-size:.7rem;line-height:1.35}
+.tecla b{display:block;font-size:1rem}
+.g{color:var(--ok)}.r{color:var(--bad)}
+.tecla span{display:block}
+</style>
+</head>
+<body>
+<main>
+<nav><a href="#practice">practice</a><a href="#words">words</a><a href="#stats">stats</a></nav>
+<section id="v-practice">
+<div class="metrics" id="res" aria-live="polite" style="visibility:hidden">
+<span><b id="wpm">0</b> wpm</span><span><b id="acc">100%</b> accuracy</span><span id="trofeo" hidden><i>🏆</i> <em>new record</em></span>
+</div>
+<div id="stage"><div id="texto"></div><input id="entrada" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Type the text shown"></div>
+<footer><p id="record"></p><p id="meta"></p><progress id="barra" max="900000" value="0" aria-label="Daily goal of 15 minutes"></progress></footer>
+</section>
+<section id="v-words" hidden>
+<textarea id="lista" aria-label="My words" placeholder="Type or paste your words, separated by spaces, commas or line breaks"></textarea>
+<div class="row"><button id="guardar">Save and practice my list</button><button id="original">Use default words</button></div>
+<p class="hint" id="fuente"></p>
+<div class="row"><label>Words per round <select id="cant"><option>10</option><option selected>20</option><option>30</option><option>50</option></select></label>
+<label><input type="checkbox" id="reforzar" checked> Focus on my weak keys</label></div>
+</section>
+<section id="v-stats" hidden>
+<h2>Keys you miss most</h2>
+<div id="peores"></div>
+<h2>All keys</h2>
+<p class="hint">Each key shows presses, hits (✓) and misses (✗). A miss counts against the key you should have pressed.</p>
+<div id="teclado"></div>
+<div class="row"><button id="borrar">Reset statistics</button></div>
+</section>
+</main>
+<div id="mayus" role="status" hidden>Caps Lock is on</div>
+<script>
+const BASE="the be to of and a in that have it for not on with he as you do at this but his by from they we say her she or an will my one all would there their what so up out if about who get which go me when make can like time no just him know take people into year your good some could them see other than then now look only come its over think also back after use two how our work first well way even new want because any these give day most house water world light night story music paper friend family school great small right large quick jump lazy fox box zoo quiz queen puzzle".split(" ");
+const $=id=>document.getElementById(id);
+const leer=(k,d)=>{try{return JSON.parse(localStorage.getItem("meca_"+k))??d}catch(e){return d}};
+const poner=(k,v)=>{try{localStorage.setItem("meca_"+k,JSON.stringify(v))}catch(e){}};
+
+let stats=leer("stats",{}), rondas=leer("rondas",[]), propias=leer("propias",[]), usarPropias=leer("usar",false);
+let texto=[], pos=0, ok=0, mal=0, ms=0, ultimo=0, errAqui=false, falladas=new Set(), dobles=new Set(), hechas=0;
+Object.keys(stats).forEach(k=>{if(/[^ -~]/.test(k))delete stats[k]});
+const limpio=p=>p.normalize("NFD").replace(/[^!-~]/g,"");
+const mejor=(a,r)=>!a||r.w>a.w?r:a;
+let record=leer("record",null)||rondas.reduce(mejor,null);
+const fecha=()=>new Date().toDateString();
+let hoy=leer("hoy",{d:fecha(),ms:0});
+function sumarHoy(d){
+  if(hoy.d!==fecha())hoy={d:fecha(),ms:0};
+  hoy.ms+=d;poner("hoy",hoy);pintarMeta();
+}
+function pintarMeta(){
+  const t=hoy.d===fecha()?hoy.ms:0, s=Math.floor(t/1000);
+  $("record").textContent=record?`Your record: ${record.w} wpm with ${record.a}% accuracy`:"Finish a round to set your record";
+  $("meta").textContent=`Today: ${Math.floor(s/60)}:${String(s%60).padStart(2,"0")} of 15:00${t>=900000?" (goal reached)":""}`;
+  $("barra").value=Math.min(t,900000);
+}
+
+const tasa=k=>{const s=stats[k];return s&&s.ok+s.mal?s.mal/(s.ok+s.mal):0};
+const nombre=k=>k===" "?"space":k;
+
+function elegir(n){
+  const mias=propias.map(limpio).filter(Boolean);
+  const pool=usarPropias&&mias.length?mias:BASE;
+  const peso=p=>1+($("reforzar").checked?[...p.toLowerCase()].reduce((a,c)=>a+tasa(c),0)*4:0);
+  const pesos=pool.map(peso), total=pesos.reduce((a,b)=>a+b,0), out=[];
+  while(out.length<n){
+    let r=Math.random()*total, i=0;
+    while(i<pool.length-1&&(r-=pesos[i])>0)i++;
+    if(pool.length>1&&pool[i]===out[out.length-1])continue;
+    out.push(pool[i]);
+  }
+  return out;
+}
+
+function nuevaRonda(){
+  texto=[...elegir(+$("cant").value).join(" ")];
+  pos=ok=mal=ms=ultimo=0; errAqui=false; falladas=new Set(); dobles=new Set();
+  pintar();
+}
+
+function pintar(){
+  const cont=$("texto"); cont.textContent="";
+  let w;
+  texto.forEach((c,i)=>{
+    if(!w){w=document.createElement("span");w.className="w";cont.append(w)}
+    const s=document.createElement("span"); s.textContent=c;
+    s.className=i<pos?(falladas.has(i)?"miss":"done"):i===pos?"cur"+(errAqui?" err":"")+(dobles.has(i)?" doble":""):"";
+    w.append(s);
+    if(c===" ")w=null;
+  });
+}
+
+const wpmActual=()=>ms>500?Math.round((Math.max(ok-1,0)/5)/(ms/60000)):0;
+const accActual=()=>ok+mal?Math.floor(ok/(ok+mal)*100):100;
+
+function teclear(c){
+  $("res").style.visibility="hidden";
+  const esperado=texto[pos], ahora=performance.now();
+  if(ultimo){const d=Math.min(ahora-ultimo,5000);ms+=d;sumarHoy(d)}
+  ultimo=ahora;
+  const k=esperado.toLowerCase(), s=stats[k]||(stats[k]={ok:0,mal:0});
+  if(c===esperado){s.ok++;ok++;pos++;errAqui=false}
+  else{s.mal++;mal++;if(errAqui)dobles.add(pos);errAqui=true;falladas.add(pos)}
+  if(pos===texto.length){
+    rondas.unshift({n:(rondas[0]?.n||0)+1,w:wpmActual(),a:accActual(),f:mal});
+    rondas=rondas.slice(0,10);
+    $("trofeo").hidden=!(record&&rondas[0].w>record.w);
+    record=mejor(record,rondas[0]);poner("record",record);pintarMeta();
+    poner("rondas",rondas); poner("stats",stats);
+    $("wpm").textContent=wpmActual();$("acc").textContent=accActual()+"%";$("res").style.visibility="visible";$("res").classList.remove("anim");void $("res").offsetWidth;$("res").classList.add("anim");
+    pintarStats(); nuevaRonda();
+  }else pintar();
+}
+
+/* Entrada: admite acentos y teclados de móvil */
+const inp=$("entrada");
+function procesar(){
+  const v=[...inp.value.normalize("NFC")];
+  if(v.length&&"´`¨^~".includes(v[v.length-1])&&texto[pos]!==v[v.length-1])return;
+  v.slice(hechas).forEach(teclear);
+  hechas=v.length;
+}
+const limpiar=()=>{inp.value="";hechas=0};
+inp.addEventListener("input",e=>{procesar();if(!e.isComposing)limpiar()});
+inp.addEventListener("compositionend",()=>{procesar();limpiar()});
+inp.addEventListener("blur",()=>{ultimo=0;poner("stats",stats);pintarStats()});
+const enPractica=()=>!$("v-practice").hidden;
+const enfocar=()=>inp.focus({preventScroll:true});
+document.addEventListener("keydown",e=>{
+  if(!enPractica())return;
+  if((e.key==="Tab"&&!e.shiftKey)||e.key==="Escape"){e.preventDefault();limpiar();nuevaRonda();enfocar();return}
+  if(document.activeElement===inp||e.metaKey||((e.ctrlKey||e.altKey)&&!e.getModifierState("AltGraph")))return;
+  if(e.key.length===1){e.preventDefault();enfocar();teclear(e.key)}
+  else if(e.key==="Dead")enfocar();
+});
+document.addEventListener("click",e=>{if(enPractica()&&!e.target.closest("a"))enfocar()});
+function mostrar(){
+  const v=["words","stats"].includes(location.hash.slice(1))?location.hash.slice(1):"practice";
+  for(const n of ["practice","words","stats"])$("v-"+n).hidden=n!==v;
+  document.querySelectorAll("nav a").forEach(a=>a.hash==="#"+v?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current"));
+  limpiar();ultimo=0;
+  if(v==="stats")pintarStats();
+  if(v==="practice")enfocar();
+}
+addEventListener("hashchange",mostrar);
+
+function pintarStats(){
+  const esc=t=>t.replace(/&/g,"&amp;").replace(/</g,"&lt;");
+  const peores=Object.keys(stats).filter(k=>stats[k].mal).sort((a,b)=>tasa(b)-tasa(a)||stats[b].mal-stats[a].mal).slice(0,5);
+  $("peores").innerHTML=peores.length?"<table><tr><th>Key</th><th>Misses</th><th>Miss rate</th></tr>"+peores.map(k=>`<tr><td><b>${esc(nombre(k))}</b></td><td>${stats[k].mal} of ${stats[k].ok+stats[k].mal}</td><td class="r">${Math.round(tasa(k)*100)}%</td></tr>`).join("")+"</table>":'<p class="hint">No misses recorded yet.</p>';
+  const filas=["1234567890","qwertyuiop","asdfghjkl;","zxcvbnm,./"," "].map(f=>[...f]);
+  const vistas=new Set(filas.flat());
+  const extra=Object.keys(stats).filter(k=>!vistas.has(k));
+  if(extra.length)filas.push(extra);
+  $("teclado").innerHTML=filas.map(f=>'<div class="fila">'+f.map(k=>{
+    const s=stats[k]||{ok:0,mal:0}, t=tasa(k);
+    const fondo=t?`style="background:color-mix(in srgb,var(--bad) ${Math.min(10+t*100,45)}%,var(--card))"`:"";
+    return `<div class="tecla" ${fondo} title="${s.ok+s.mal} presses, ${s.ok} hits, ${s.mal} misses"><b>${k===" "?"␣":esc(k)}</b>${s.ok+s.mal}<span class="g">✓${s.ok}</span><span class="r">✗${s.mal}</span></div>`}).join("")+"</div>").join("");
+}
+
+function fuente(){$("fuente").textContent=usarPropias&&propias.length?`Practicing your list (${propias.length} words)`:"Practicing default words"}
+$("guardar").onclick=()=>{
+  const l=$("lista").value.normalize("NFC").split(/[\s,;]+/).filter(Boolean);
+  if(!l.length){$("fuente").textContent="Type at least one word to save.";return}
+  propias=l;usarPropias=true;poner("propias",l);poner("usar",true);fuente();nuevaRonda();location.hash="practice";
+};
+$("original").onclick=()=>{usarPropias=false;poner("usar",false);fuente();nuevaRonda();location.hash="practice"};
+$("cant").onchange=$("reforzar").onchange=nuevaRonda;
+let confirmar=false;
+$("borrar").onclick=e=>{
+  if(!confirmar){confirmar=true;e.target.textContent="Press again to erase everything";setTimeout(()=>{confirmar=false;e.target.textContent="Reset statistics"},3000);return}
+  confirmar=false;e.target.textContent="Reset statistics";stats={};rondas=[];record=null;poner("record",null);pintarMeta();poner("stats",stats);poner("rondas",rondas);pintarStats();nuevaRonda();
+};
+$("lista").value=propias.join(" ");
+for(const t of ["keydown","keyup","mousedown"])document.addEventListener(t,e=>{
+  if(e.getModifierState)$("mayus").hidden=!e.getModifierState("CapsLock");
+});
+fuente();pintarMeta();pintarStats();nuevaRonda();mostrar();window.focus();
+</script>
+</body>
+</html>
