@@ -42,7 +42,6 @@ progress::-moz-progress-bar{background:var(--acc)}
 .cur{background:var(--acc);color:var(--card);border-radius:3px}
 .cur.err{background:var(--bad)}
 .miss{color:var(--bad);text-decoration:underline}
-.cur.err.doble{background:#f57c00}
 button,select,textarea{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:6px 12px}
 button{cursor:pointer}
 button:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--acc)}
@@ -94,7 +93,7 @@ const leer=(k,d)=>{try{return JSON.parse(localStorage.getItem("meca_"+k))??d}cat
 const poner=(k,v)=>{try{localStorage.setItem("meca_"+k,JSON.stringify(v))}catch(e){}};
 
 let stats=leer("stats",{}), rondas=leer("rondas",[]), propias=leer("propias",[]), usarPropias=leer("usar",false);
-let texto=[], pos=0, ok=0, mal=0, ms=0, ultimo=0, errAqui=false, falladas=new Set(), dobles=new Set(), hechas=0;
+let texto=[], pos=0, ok=0, mal=0, ms=0, ultimo=0, errAqui=false, falladas=new Set(), hechas=0;
 Object.keys(stats).forEach(k=>{if(/[^ -~]/.test(k))delete stats[k]});
 const limpio=p=>p.normalize("NFD").replace(/[^!-~]/g,"");
 const mejor=(a,r)=>!a||r.w>a.w?r:a;
@@ -131,7 +130,7 @@ function elegir(n){
 
 function nuevaRonda(){
   texto=[...elegir(+$("cant").value).join(" ")];
-  pos=ok=mal=ms=ultimo=0; errAqui=false; falladas=new Set(); dobles=new Set();
+  pos=ok=mal=ms=ultimo=0; errAqui=false; falladas=new Set();
   pintar();
 }
 
@@ -141,7 +140,7 @@ function pintar(){
   texto.forEach((c,i)=>{
     if(!w){w=document.createElement("span");w.className="w";cont.append(w)}
     const s=document.createElement("span"); s.textContent=c;
-    s.className=i<pos?(falladas.has(i)?"miss":"done"):i===pos?"cur"+(errAqui?" err":"")+(dobles.has(i)?" doble":""):"";
+    s.className=i<pos?(falladas.has(i)?"miss":"done"):i===pos?"cur"+(errAqui?" err":""):"";
     w.append(s);
     if(c===" ")w=null;
   });
@@ -157,7 +156,7 @@ function teclear(c){
   ultimo=ahora;
   const k=esperado.toLowerCase(), s=stats[k]||(stats[k]={ok:0,mal:0});
   if(c===esperado){s.ok++;ok++;pos++;errAqui=false}
-  else{s.mal++;mal++;if(errAqui)dobles.add(pos);errAqui=true;falladas.add(pos)}
+  else{s.mal++;mal++;errAqui=true;falladas.add(pos)}
   if(pos===texto.length){
     rondas.unshift({n:(rondas[0]?.n||0)+1,w:wpmActual(),a:accActual(),f:mal});
     rondas=rondas.slice(0,10);
@@ -182,10 +181,28 @@ inp.addEventListener("input",e=>{procesar();if(!e.isComposing)limpiar()});
 inp.addEventListener("compositionend",()=>{procesar();limpiar()});
 inp.addEventListener("blur",()=>{ultimo=0;poner("stats",stats);pintarStats()});
 const enPractica=()=>!$("v-practice").hidden;
+function borrar(){
+  if(errAqui)errAqui=false;
+  else if(pos>0){
+    pos--;ok--;falladas.delete(pos);
+    const s=stats[texto[pos].toLowerCase()];
+    if(s&&s.ok)s.ok--;
+  }
+  pintar();
+}
+function borrarPalabra(){
+  borrar();
+  while(pos>0&&texto[pos-1]!==" ")borrar();
+}
+$("entrada").addEventListener("beforeinput",e=>{
+  if(e.inputType==="deleteContentBackward"){e.preventDefault();borrar()}
+  else if(e.inputType==="deleteWordBackward"){e.preventDefault();borrarPalabra()}
+});
 const enfocar=()=>inp.focus({preventScroll:true});
 document.addEventListener("keydown",e=>{
   if(!enPractica())return;
   if((e.key==="Tab"&&!e.shiftKey)||e.key==="Escape"){e.preventDefault();limpiar();nuevaRonda();enfocar();return}
+  if(e.key==="Backspace"){e.preventDefault();if(e.ctrlKey||e.altKey)borrarPalabra();else borrar();return}
   if(document.activeElement===inp||e.metaKey||((e.ctrlKey||e.altKey)&&!e.getModifierState("AltGraph")))return;
   if(e.key.length===1){e.preventDefault();enfocar();teclear(e.key)}
   else if(e.key==="Dead")enfocar();
@@ -203,11 +220,11 @@ addEventListener("hashchange",mostrar);
 
 function pintarStats(){
   const esc=t=>t.replace(/&/g,"&amp;").replace(/</g,"&lt;");
-  const peores=Object.keys(stats).filter(k=>stats[k].mal).sort((a,b)=>tasa(b)-tasa(a)||stats[b].mal-stats[a].mal).slice(0,5);
+  const peores=Object.keys(stats).filter(k=>k!==" "&&stats[k].mal).sort((a,b)=>tasa(b)-tasa(a)||stats[b].mal-stats[a].mal).slice(0,5);
   $("peores").innerHTML=peores.length?"<table><tr><th>Key</th><th>Misses</th><th>Miss rate</th></tr>"+peores.map(k=>`<tr><td><b>${esc(nombre(k))}</b></td><td>${stats[k].mal} of ${stats[k].ok+stats[k].mal}</td><td class="r">${Math.round(tasa(k)*100)}%</td></tr>`).join("")+"</table>":'<p class="hint">No misses recorded yet.</p>';
-  const filas=["1234567890","qwertyuiop","asdfghjkl;","zxcvbnm,./"," "].map(f=>[...f]);
+  const filas=["1234567890","qwertyuiop","asdfghjkl;","zxcvbnm,./"].map(f=>[...f]);
   const vistas=new Set(filas.flat());
-  const extra=Object.keys(stats).filter(k=>!vistas.has(k));
+  const extra=Object.keys(stats).filter(k=>k!==" "&&!vistas.has(k));
   if(extra.length)filas.push(extra);
   $("teclado").innerHTML=filas.map(f=>'<div class="fila">'+f.map(k=>{
     const s=stats[k]||{ok:0,mal:0}, t=tasa(k);
